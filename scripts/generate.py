@@ -334,7 +334,10 @@ def executer(g: dict, total: int, echeance: float) -> tuple[str, bool]:
                 for nom, detail in statut.get("messages", []):
                     if nom == "execution_error":
                         noeud = detail.get("node_type")
-                        message = f"{noeud} : {detail.get('exception_type')} : {detail.get('exception_message', '')[:800]}"
+                        message = f"{noeud} : {detail.get('exception_type')} : {detail.get('exception_message', '')[:600]}"
+                        pile = [l.strip() for l in "".join(detail.get("traceback") or []).splitlines() if l.strip()]
+                        if pile:
+                            message += " | pile : " + " / ".join(pile[-6:])[:900]
                 raise EchecExecution(message, noeud)
             if statut.get("completed"):
                 for sortie in h.get("outputs", {}).values():

@@ -50,6 +50,9 @@ for p in ("torch", "torchvision", "torchaudio"):
     except m.PackageNotFoundError:
         pass
 EOF
+  # transformers 5 ne rend plus les couches intermédiaires de wav2vec2 (hidden_states = None) : le nœud
+  # MultiTalkWav2VecEmbeds d'InfiniteTalk tombe (« 'NoneType' object is not subscriptable »). On reste en 4.x.
+  echo "transformers>=4.50.3,<5" >> "$contraintes"
   local pip=("$PY" -m pip install --no-cache-dir -c "$contraintes")
 
   if [ -f "$COMFY/.it-reqs-ok" ]; then

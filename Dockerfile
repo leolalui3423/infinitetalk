@@ -10,7 +10,8 @@ COPY scripts/setup-prod.sh /opt/infinitetalk/scripts/setup-prod.sh
 ARG MAX_JOBS=4
 RUN IT_ENV_ONLY=1 MAX_JOBS=${MAX_JOBS} bash /opt/infinitetalk/scripts/setup-prod.sh
 # Vérification : sans ces deux bibliothèques, la construction échoue (jamais d'image cassée publiée).
-RUN /workspace/venv/bin/python -c "import sageattention, hf_xet; print('sageattention et hf_xet OK')"
+RUN /workspace/venv/bin/python -c "import sageattention, hf_xet; print('sageattention et hf_xet OK')" \
+    && /workspace/venv/bin/python -c "import transformers as t; assert int(t.__version__.split('.')[0]) < 5, t.__version__; print('transformers', t.__version__)"
 
 # --- Étage final : runtime seul (plus léger) ---------------------------------------------------------
 FROM pytorch/pytorch:2.7.1-cuda12.8-cudnn9-runtime
