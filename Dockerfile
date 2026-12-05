@@ -16,13 +16,16 @@ RUN /workspace/venv/bin/python -c "import sageattention, hf_xet; print('sageatte
 FROM pytorch/pytorch:2.7.1-cuda12.8-cudnn9-runtime
 ENV DEBIAN_FRONTEND=noninteractive PIP_DISABLE_PIP_VERSION_CHECK=1 PYTHONUNBUFFERED=1
 LABEL org.opencontainers.image.source="https://github.com/leolalui3423/infinitetalk"
+# gcc + libc6-dev : Triton (chargé par ComfyUI au démarrage) compile un petit module CUDA à la volée ; sans
+# compilateur C, ComfyUI s'arrête (« Failed to find C compiler »).
 RUN apt-get update && apt-get install -y --no-install-recommends \
-      git ffmpeg aria2 wget curl ca-certificates libgl1 libglib2.0-0 libsm6 libxext6 libxrender1 \
+      git ffmpeg aria2 wget curl ca-certificates libgl1 libglib2.0-0 libsm6 libxext6 libxrender1 gcc libc6-dev \
     && rm -rf /var/lib/apt/lists/*
 COPY --from=build /workspace /workspace
 COPY scripts /opt/infinitetalk/scripts
 # Vérification : si une bibliothèque système manque, la construction échoue ici.
-RUN /workspace/venv/bin/python -c "import cv2; print('cv2', cv2.__version__)" \
+RUN cc --version | head -1 \
+    && /workspace/venv/bin/python -c "import cv2; print('cv2', cv2.__version__)" \
     && /workspace/venv/bin/python -c "import torch; print('torch', torch.__version__, 'cuda', torch.version.cuda)"
 EXPOSE 8189
 ENTRYPOINT ["bash", "/opt/infinitetalk/scripts/boot.sh"]
