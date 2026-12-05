@@ -47,14 +47,16 @@ demander_arret() {
 python3 -m http.server 8189 --bind 0.0.0.0 --directory "$LOGS" >/dev/null 2>&1 &
 log "Journaux servis sur le port 8189"
 
-# 2. Installation et démarrage de ComfyUI.
-if ! bash "$ICI/setup-prod.sh" 2>&1 | tee -a "$LOGS/setup.log"; then
+# 2. Installation et démarrage de ComfyUI. Écrit DIRECTEMENT dans le fichier, sans tuyau vers tee : ComfyUI
+#    reste allumé en arrière-plan, et un tuyau qu'il garderait ouvert ferait attendre boot.sh pour toujours.
+if ! bash "$ICI/setup-prod.sh" >>"$LOGS/setup.log" 2>&1; then
   demander_arret "ComfyUI n'a pas démarré (voir setup.log et comfyui.log)"
 fi
 
 # 3. Boucle du worker. Code 0 = il a déjà demandé l'arrêt (aucun travail depuis IDLE_EXIT_SECONDS).
-"$WS/venv/bin/python" "$ICI/worker.py" 2>&1 | tee -a "$LOGS/worker.log"
-code=${PIPESTATUS[0]}
+log "Lancement du worker"
+"$WS/venv/bin/python" "$ICI/worker.py" >>"$LOGS/worker.log" 2>&1 </dev/null
+code=$?
 if [ "$code" = "0" ]; then
   log "Worker sorti après avoir demandé l'arrêt : en attente de l'arrêt"
   sleep infinity

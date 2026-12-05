@@ -187,7 +187,8 @@ demarrer_comfyui() {
     return 0
   fi
   log "Démarrage de ComfyUI sur 127.0.0.1:${COMFY_PORT}"
-  (cd "$COMFY" && nohup "$PY" main.py --listen 127.0.0.1 --port "$COMFY_PORT" >>"$LOGS/comfyui.log" 2>&1 & echo $! >"$WS/comfyui.pid")
+  # Détaché pour de bon (setsid, entrée vide, sorties dans son fichier) : il ne garde aucun descripteur du script.
+  (cd "$COMFY" && setsid nohup "$PY" main.py --listen 127.0.0.1 --port "$COMFY_PORT" </dev/null >>"$LOGS/comfyui.log" 2>&1 & echo $! >"$WS/comfyui.pid")
   local pid debut
   pid="$(cat "$WS/comfyui.pid")"
   debut=$(date +%s)
