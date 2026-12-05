@@ -21,7 +21,6 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 COPY --from=build /workspace /workspace
 COPY scripts /opt/infinitetalk/scripts
-COPY worker /opt/infinitetalk/worker
 # Vérification : si une bibliothèque système manque, la construction échoue ici.
 RUN /workspace/venv/bin/python -c "import cv2; print('cv2', cv2.__version__)" \
     && /workspace/venv/bin/python -c "import torch; print('torch', torch.__version__, 'cuda', torch.version.cuda)"

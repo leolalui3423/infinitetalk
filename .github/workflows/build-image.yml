@@ -1,5 +1,5 @@
 # Construit et publie ghcr.io/leolalui3423/infinitetalk-comfy:latest quand l'image change.
-# (boot.sh et worker/ sont aussi copiés dans l'image : les modifier doit aussi la reconstruire.)
+# (boot.sh, worker.py et generate.py sont aussi copiés dans l'image : les modifier la reconstruit aussi.)
 name: build-image
 
 on:
@@ -9,7 +9,8 @@ on:
       - Dockerfile
       - scripts/setup-prod.sh
       - scripts/boot.sh
-      - worker/**
+      - scripts/*.py
+      - tests/**
       - .github/workflows/build-image.yml
   workflow_dispatch:
 
@@ -34,6 +35,10 @@ jobs:
           df -h /
 
       - uses: actions/checkout@v4
+
+      # Tests des parties testables sans carte graphique (fenêtres, dépôt rejoué, suivi) : rouge = pas d'image.
+      - name: Tests
+        run: python3 -m unittest discover -s tests -v
 
       - uses: docker/setup-buildx-action@v3
 

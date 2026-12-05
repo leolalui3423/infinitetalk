@@ -7,10 +7,10 @@
 # machine GPU est payée à la minute, elle ne reste jamais allumée pour rien.
 #
 # Variables (aucun secret dans l'image) :
-#   IT_SERVER_URL     adresse du serveur FLOPPYX (ex. https://horusglobalticket.com)
-#   IT_WORKER_SECRET  secret partagé avec le serveur (en-tête Authorization: Bearer)
-#   IT_MACHINE_ID     identifiant de cette machine chez le loueur de GPU
-#   HF_TOKEN          facultatif : jeton Hugging Face pour les téléchargements
+#   MASSCONTENT_BASE_URL  adresse publique du serveur
+#   WORKER_SECRET         le seul secret de la machine (en-tête x-pipeline-secret)
+#   RUNPOD_POD_ID ou NOVITA_WORKER_NAME : identifiant de la machine
+#   HF_TOKEN              facultatif : jeton Hugging Face pour les téléchargements
 set -uo pipefail
 
 WS="${IT_WORKSPACE:-/workspace}"
@@ -24,14 +24,14 @@ log() { printf '[boot %s] %s\n' "$(date -u +%H:%M:%S)" "$*"; }
 demander_arret() {
   local raison="$1"
   log "Demande d'arrêt de la machine : $raison"
-  if [ -z "${IT_SERVER_URL:-}" ] || [ -z "${IT_WORKER_SECRET:-}" ]; then
-    log "IT_SERVER_URL ou IT_WORKER_SECRET absent : impossible de prévenir le serveur"
+  if [ -z "${MASSCONTENT_BASE_URL:-}" ] || [ -z "${WORKER_SECRET:-}" ]; then
+    log "MASSCONTENT_BASE_URL ou WORKER_SECRET absent : impossible de prévenir le serveur"
   else
     local essai corps
-    corps="$(RAISON="$raison" MACHINE="${IT_MACHINE_ID:-}" python3 -c 'import json, os; print(json.dumps({"machineId": os.environ["MACHINE"], "raison": os.environ["RAISON"]}))')"
+    corps="$(RAISON="$raison" MACHINE="${RUNPOD_POD_ID:-${NOVITA_WORKER_NAME:-}}" python3 -c 'import json, os; print(json.dumps({"machineId": os.environ["MACHINE"], "reason": os.environ["RAISON"]}))')"
     for essai in 1 2 3 4 5; do
-      if curl -fsS --max-time 20 -X POST "${IT_SERVER_URL%/}/api/gpu/arret" \
-          -H "Authorization: Bearer ${IT_WORKER_SECRET}" -H "Content-Type: application/json" -d "$corps" >/dev/null; then
+      if curl -fsS --max-time 20 -X POST "${MASSCONTENT_BASE_URL%/}/api/workers/runpod/terminate" \
+          -H "x-pipeline-secret: ${WORKER_SECRET}" -H "Content-Type: application/json" -d "$corps" >/dev/null; then
         log "Serveur prévenu"
         break
       fi
@@ -52,8 +52,11 @@ if ! bash "$ICI/setup-prod.sh" 2>&1 | tee -a "$LOGS/setup.log"; then
   demander_arret "ComfyUI n'a pas démarré (voir setup.log et comfyui.log)"
 fi
 
-# 3. Boucle du worker.
-WORKER="${IT_WORKER_CMD:-$WS/venv/bin/python /opt/infinitetalk/worker/worker.py}"
-log "Lancement du worker : $WORKER"
-$WORKER 2>&1 | tee -a "$LOGS/worker.log"
-demander_arret "le worker s'est arrêté (code ${PIPESTATUS[0]})"
+# 3. Boucle du worker. Code 0 = il a déjà demandé l'arrêt (aucun travail depuis IDLE_EXIT_SECONDS).
+"$WS/venv/bin/python" "$ICI/worker.py" 2>&1 | tee -a "$LOGS/worker.log"
+code=${PIPESTATUS[0]}
+if [ "$code" = "0" ]; then
+  log "Worker sorti après avoir demandé l'arrêt : en attente de l'arrêt"
+  sleep infinity
+fi
+demander_arret "le worker s'est arrêté (code $code)"
