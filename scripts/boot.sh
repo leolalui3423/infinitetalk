@@ -50,7 +50,11 @@ log "Journaux servis sur le port 8189"
 # 2. Installation et démarrage de ComfyUI. Écrit DIRECTEMENT dans le fichier, sans tuyau vers tee : ComfyUI
 #    reste allumé en arrière-plan, et un tuyau qu'il garderait ouvert ferait attendre boot.sh pour toujours.
 if ! bash "$ICI/setup-prod.sh" >>"$LOGS/setup.log" 2>&1; then
-  demander_arret "ComfyUI n'a pas démarré (voir setup.log et comfyui.log)"
+  # La machine disparaît avec ses journaux : la cause part AVEC la demande d'arrêt (lignes utiles de setup.log, fin
+  # de comfyui.log), rangée par le serveur dans la raison de clôture.
+  indice="$( { grep -E "ÉCHEC|Error|error|Traceback|refus|denied|429|403|No space" "$LOGS/setup.log" 2>/dev/null | grep -v "MiB/s" | tail -n 4
+               tail -n 6 "$LOGS/comfyui.log" 2>/dev/null; } | tr '\n' ' ' | tr -s ' ' | cut -c1-1500)"
+  demander_arret "ComfyUI n'a pas démarré : ${indice:-aucun indice dans setup.log ni comfyui.log}"
 fi
 
 # 3. Boucle du worker. Code 0 = il a déjà demandé l'arrêt (aucun travail depuis IDLE_EXIT_SECONDS).
